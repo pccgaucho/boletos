@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Boletos - Acesso</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: #f3f4f6;
+      color: #1f2937;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .tela {
+      display: none;
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      padding: 28px 24px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+    .tela.ativa { display: block; }
+    h1 { margin: 0 0 8px 0; font-size: 1.4rem; text-align: center; color: #111827; }
+    p.subtitulo { margin: 0 0 24px 0; font-size: 0.9rem; text-align: center; color: #6b7280; }
+    .campo { margin-bottom: 16px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #374151; }
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: #2563eb; }
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-primario { background-color: #2563eb; color: #ffffff; margin-top: 8px; }
+    .btn-sair { background-color: #ef4444; color: #ffffff; margin-top: 20px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .erro-msg {
+      color: #dc2626;
+      font-size: 0.88rem;
+      text-align: center;
+      margin-top: 14px;
+      min-height: 20px;
+      font-weight: 500;
+    }
+    .info-sessao {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TELA 1: LOGIN -->
+  <div id="tela-login" class="tela">
+    <h1>Controle de Boletos</h1>
+    <p class="subtitulo">Informe suas credenciais para acessar</p>
+
+    <form id="form-login">
+      <div class="campo">
+        <label for="usuario">Usuário</label>
+        <input type="text" id="usuario" autocomplete="username" placeholder="Digite seu usuário" required>
+      </div>
+
+      <div class="campo">
+        <label for="senha">Senha</label>
+        <input type="password" id="senha" autocomplete="current-password" placeholder="Digite sua senha" required>
+      </div>
+
+      <button type="submit" class="btn btn-primario" id="btn-entrar">Entrar</button>
+      <div class="erro-msg" id="msg-erro"></div>
+    </form>
+  </div>
+
+  <!-- TELA INTERNA DE TESTE (APÓS LOGIN) -->
+  <div id="tela-teste" class="tela">
+    <h1 id="boas-vindas">Olá!</h1>
+    <p class="subtitulo">Conexão com o Google Sheets validada com sucesso.</p>
+
+    <div class="info-sessao" id="detalhes-sessao"></div>
+
+    <button type="button" class="btn btn-sair" id="btn-sair">Sair e Encerrar Sessão</button>
+  </div>
+
+  <script>
+    // ==========================================
+    // CONFIGURAÇÃO DA API (COLE SUA URL ABAIXO)
+    // ==========================================
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyecATzuQbr1pCu5IG2Otra5sfFGAZkAE7r5NCVfrko_keZdi7vk6yPffxZSJpEuNvh5g/exec";
+    const CHAVE_STORAGE = "boletos_app_sessao_v1";
+    const DIAS_EXPIRACAO = 7;
+
+    const telaLogin = document.getElementById("tela-login");
+    const telaTeste = document.getElementById("tela-teste");
+    const msgErro = document.getElementById("msg-erro");
+
+    // Verifica sessão existente ao abrir a página
+    window.addEventListener("DOMContentLoaded", verificarSessao);
+
+    function verificarSessao() {
+      const dadosSalvos = localStorage.getItem(CHAVE_STORAGE);
+      if (!dadosSalvos) {
+        mostrarTela("tela-login");
+        return;
+      }
+
+      try {
+        const sessao = JSON.parse(dadosSalvos);
+        const agora = Date.now();
+
+        if (agora > sessao.expiraEm) {
+          // Passou de 7 dias: limpa e exige novo login
+          localStorage.removeItem(CHAVE_STORAGE);
+          mostrarTela("tela-login");
+          msgErro.innerText = "Sua sessão de 7 dias expirou. Entre novamente.";
+        } else {
+          abrirTelaInterna(sessao);
+        }
+      } catch (e) {
+        localStorage.removeItem(CHAVE_STORAGE);
+        mostrarTela("tela-login");
+      }
+    }
+
+    function mostrarTela(idTela) {
+      document.querySelectorAll(".tela").forEach(t => t.classList.remove("ativa"));
+      document.getElementById(idTela).classList.add("ativa");
+    }
+
+    function abrirTelaInterna(sessao) {
+      document.getElementById("boas-vindas").innerText = `Olá, ${sessao.nome}!`;
+      const dataExp = new Date(sessao.expiraEm).toLocaleString("pt-BR");
+      document.getElementById("detalhes-sessao").innerHTML = `
+        <strong>Status:</strong> Conectado à aba <em>Parâmetros</em><br>
+        <strong>Usuário:</strong> ${sessao.usuario}<br>
+        <strong>Desconexão automática em:</strong> ${dataExp}
+      `;
+      mostrarTela("tela-teste");
+    }
+
+    // Envio do formulário de login
+    document.getElementById("form-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msgErro.innerText = "";
+
+      if (SCRIPT_URL.includes("COLE_SUA_URL")) {
+        msgErro.innerText = "Configure a SCRIPT_URL no código HTML antes de testar.";
+        return;
+      }
+
+      const btnEntrar = document.getElementById("btn-entrar");
+      btnEntrar.disabled = true;
+      btnEntrar.innerText = "Validando...";
+
+      const usuario = document.getElementById("usuario").value;
+      const senha = document.getElementById("senha").value;
+
+      try {
+        // text/plain evita preflight CORS no Google Apps Script
+        const resposta = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            acao: "login",
+            usuario: usuario,
+            senha: senha
+          })
+        });
+
+        const resultado = await resposta.json();
+
+        if (resultado.status === "sucesso") {
+          const seteDiasMs = DIAS_EXPIRACAO * 24 * 60 * 60 * 1000;
+          const sessao = {
+            usuario: resultado.usuario,
+            nome: resultado.nome,
+            senha: senha, // Guardada localmente para autenticar as próximas requisições na V1
+            expiraEm: Date.now() + seteDiasMs
+          };
+
+          localStorage.setItem(CHAVE_STORAGE, JSON.stringify(sessao));
+          document.getElementById("form-login").reset();
+          abrirTelaInterna(sessao);
+        } else {
+          msgErro.innerText = resultado.mensagem || "Falha no login.";
+        }
+      } catch (erro) {
+        msgErro.innerText = "Erro de conexão com a planilha. Verifique a URL do script.";
+      } finally {
+        btnEntrar.disabled = false;
+        btnEntrar.innerText = "Entrar";
+      }
+    });
+
+    // Botão Sair
+    document.getElementById("btn-sair").addEventListener("click", () => {
+      localStorage.removeItem(CHAVE_STORAGE);
+      msgErro.innerText = "";
+      mostrarTela("tela-login");
+    });
+  </script>
+
+</body>
+</html>
